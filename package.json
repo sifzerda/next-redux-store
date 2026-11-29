@@ -2,11 +2,15 @@
   "name": "next-redux-store",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "tsx --tsconfig jsconfig.json --test __tests__/*.test.mjs",
+    "test:integration": "tsx --tsconfig jsconfig.json --test __tests__/*.integration.mjs",
+    "test:all": "tsx --tsconfig jsconfig.json --test __tests__/*.mjs"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "^7.10.1",

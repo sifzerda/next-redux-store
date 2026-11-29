@@ -1,5 +1,6 @@
 # Next Redux Store
 
+
 ## Table of Contents
 
 - [Description](#description)
@@ -16,7 +17,7 @@
 
 ## Description
 
-This was a project to create a basic e-commerce store using Redux, as a private learning tool, and to demo payment gateways, and other features.
+This was a project to create a basic e-commerce store using Zustand, as a private learning tool, and to demo payment gateways, and other features.
 
 
 ## Getting Started

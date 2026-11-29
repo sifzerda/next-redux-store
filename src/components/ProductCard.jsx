@@ -2,11 +2,11 @@
 
 "use client";
 
-import { useDispatch } from "react-redux";
-import { addItem } from "@/store/cartSlice";
+import { useCartActions, useCartReady } from "@/store/cart";
 
 export default function ProductCard({ product }) {
-  const dispatch = useDispatch();
+  const { addItem } = useCartActions();
+  const ready = useCartReady();
 
   return (
     <article className="rounded-xl border p-5">
@@ -23,7 +23,8 @@ export default function ProductCard({ product }) {
       </p>
 
       <button
-        onClick={() => dispatch(addItem(product))}
+        disabled={!ready}
+        onClick={() => addItem(product)}
         className="rounded bg-blue-600 px-4 py-2 text-white"
       >
         Add to cart

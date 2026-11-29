@@ -1,7 +1,7 @@
 // src/app/api/webhooks/stripe/route.js
 
 import { prisma } from "@/lib/prisma";
-import { stripe } from "@/lib/payments/stripe";
+import { getStripe } from "@/lib/payments/stripe";
 
 export const runtime = "nodejs";
 
@@ -20,7 +20,7 @@ export async function POST(request) {
   try {
     const body = await request.text();
 
-    event = stripe.webhooks.constructEvent(
+    event = getStripe().webhooks.constructEvent(
       body,
       signature,
       process.env.STRIPE_WEBHOOK_SECRET

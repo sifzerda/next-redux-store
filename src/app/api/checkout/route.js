@@ -1,269 +1,46 @@
-// src/app/api/checkout/route.js
-
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { createPayment } from "@/lib/payments/paymentService";
+import { availableProviders } from "@/lib/payments";
+import { initializePayment } from "@/lib/payments/paymentService";
 
 export const runtime = "nodejs";
-
-const checkoutSchema = z
-  .object({
-    idempotencyKey: z.string().uuid(),
-
-    provider: z.enum([
-      "STRIPE",
-      "PAYPAL",
-      "SQUARE",
-      "BANK_TRANSFER",
-    ]),
-
-    items: z
-      .array(
-        z.object({
-          id: z.string().min(1),
-          quantity: z.number().int().min(1).max(20),
-        })
-      )
-      .min(1)
-      .max(50),
-  })
-  .refine(
-    ({ items }) =>
-      new Set(items.map((item) => item.id)).size ===
-      items.length,
-    {
-      message: "Duplicate products are not allowed",
-    }
-  );
-
-function createCheckoutHash(provider, items) {
-  const normalizedItems = [...items].sort((a, b) =>
-    a.id.localeCompare(b.id)
-  );
-
-  return createHash("sha256")
-    .update(
-      JSON.stringify({
-        provider,
-        items: normalizedItems,
-      })
-    )
-    .digest("hex");
-}
-
-function paymentResponse(order, payment) {
-  return {
-    orderId: order.id,
-    paymentId: payment.id,
-    provider: payment.provider,
-    status: payment.status,
-    checkoutUrl: payment.checkoutUrl,
-  };
-}
-
-async function getExistingCheckout(idempotencyKey) {
-  return prisma.order.findUnique({
-    where: { idempotencyKey },
-    include: {
-      payments: {
-        orderBy: { createdAt: "asc" },
-      },
-    },
-  });
-}
+const schema = z.object({
+  idempotencyKey: z.string().uuid(),
+  provider: z.enum(["STRIPE", "PAYPAL", "SQUARE", "BANK_TRANSFER"]),
+  items: z.array(z.object({ id: z.string().min(1), quantity: z.number().int().min(1).max(20) })).min(1).max(50),
+}).refine(({ items }) => new Set(items.map(i => i.id)).size === items.length);
+const fail = (error, status) => Response.json({ error }, { status });
+const include = { payments: true, items: { include: { product: true } } };
 
 export async function POST(request) {
+  const parsed = schema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return fail("Invalid checkout request", 400);
+  const { idempotencyKey, provider, items } = parsed.data;
+  if (!availableProviders().includes(provider)) return fail("Payment method not configured", 503);
+  const checkoutHash = createHash("sha256").update(JSON.stringify({ provider, items: [...items].sort((a,b) => a.id.localeCompare(b.id)) })).digest("hex");
   try {
-    const body = await request.json();
-    const parsed = checkoutSchema.safeParse(body);
-
-    if (!parsed.success) {
-      return Response.json(
-        {
-          error: "Invalid checkout request",
-          details: parsed.error.flatten(),
-        },
-        { status: 400 }
-      );
-    }
-
-    const {
-      idempotencyKey,
-      items,
-      provider,
-    } = parsed.data;
-
-    const checkoutHash = createCheckoutHash(
-      provider,
-      items
-    );
-
-    // 1. Check for an existing checkout attempt
-    const existingOrder = await getExistingCheckout(
-      idempotencyKey
-    );
-
-    if (existingOrder) {
-      if (existingOrder.checkoutHash !== checkoutHash) {
-        return Response.json(
-          {
-            error:
-              "This idempotency key belongs to a different checkout",
-          },
-          { status: 409 }
-        );
+    let order = await prisma.order.findUnique({ where: { idempotencyKey }, include });
+    if (!order) {
+      const products = await prisma.product.findMany({ where: { id: { in: items.map(i => i.id) }, active: true } });
+      if (products.length !== items.length) return fail("Product unavailable", 400);
+      const prices = new Map(products.map(p => [p.id, p.price]));
+      const lines = items.map(({ id, quantity }) => ({ productId: id, quantity, unitPrice: prices.get(id) }));
+      const total = lines.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+      try {
+        order = await prisma.order.create({ data: { idempotencyKey, checkoutHash, total, items: { create: lines }, payments: { create: { provider, amount: total } } }, include });
+      } catch (error) {
+        if (error.code !== "P2002") throw error;
+        order = await prisma.order.findUnique({ where: { idempotencyKey }, include });
       }
-
-      const payment = existingOrder.payments.find(
-        (p) => p.provider === provider
-      );
-
-      if (!payment || !payment.checkoutUrl && provider !== "BANK_TRANSFER") {
-        return Response.json(
-          {
-            error: "Checkout is still being initialized",
-          },
-          {
-            status: 409,
-            headers: { "Retry-After": "2" },
-          }
-        );
-      }
-
-      return Response.json(
-        paymentResponse(existingOrder, payment)
-      );
     }
-
-    // 2. Load authoritative product prices
-    const products = await prisma.product.findMany({
-      where: {
-        id: { in: items.map((item) => item.id) },
-        active: true,
-      },
-    });
-
-    if (products.length !== items.length) {
-      return Response.json(
-        {
-          error: "One or more products are unavailable",
-        },
-        { status: 400 }
-      );
-    }
-
-    const productMap = new Map(
-      products.map((product) => [
-        product.id,
-        product,
-      ])
-    );
-
-    // 3. Build order items
-    const orderItems = items.map((item) => ({
-      productId: item.id,
-      quantity: item.quantity,
-      unitPrice: productMap.get(item.id).price,
-    }));
-
-    const total = orderItems.reduce(
-      (sum, item) =>
-        sum + item.unitPrice * item.quantity,
-      0
-    );
-
-    // 4. Atomically claim the idempotency key
-    let order;
-
-    try {
-      order = await prisma.order.create({
-        data: {
-          idempotencyKey,
-          checkoutHash,
-          total,
-          currency: "aud",
-          items: {
-            create: orderItems,
-          },
-        },
-      });
-    } catch (error) {
-      if (error.code === "P2002") {
-        const existing = await getExistingCheckout(
-          idempotencyKey
-        );
-
-        if (!existing) {
-          return Response.json(
-            { error: "Checkout conflict" },
-            { status: 409 }
-          );
-        }
-
-        if (existing.checkoutHash !== checkoutHash) {
-          return Response.json(
-            {
-              error:
-                "This idempotency key belongs to a different checkout",
-            },
-            { status: 409 }
-          );
-        }
-
-        const payment = existing.payments.find(
-          (p) => p.provider === provider
-        );
-
-        if (!payment) {
-          return Response.json(
-            { error: "Checkout is being initialized" },
-            {
-              status: 409,
-              headers: { "Retry-After": "2" },
-            }
-          );
-        }
-
-        if (
-          provider !== "BANK_TRANSFER" &&
-          !payment.checkoutUrl
-        ) {
-          return Response.json(
-            { error: "Checkout is being initialized" },
-            {
-              status: 409,
-              headers: { "Retry-After": "2" },
-            }
-          );
-        }
-
-        return Response.json(
-          paymentResponse(existing, payment)
-        );
-      }
-
-      throw error;
-    }
-
-    // 5. Initialize payment
-    const payment = await createPayment({
-      orderId: order.id,
-      provider,
-    });
-
-    // 6. Return checkout details
-    return Response.json(
-      paymentResponse(order, payment)
-    );
+    if (!order || order.checkoutHash !== checkoutHash) return fail("Checkout conflict", 409);
+    const payment = order.payments.find(p => p.provider === provider);
+    if (!payment) return fail("Existing checkout requires review", 409);
+    const result = await initializePayment(order, payment);
+    return Response.json({ orderId: order.id, paymentId: result.id, provider, status: result.status, checkoutUrl: result.status === "PROCESSING" ? result.checkoutUrl : null });
   } catch (error) {
-    console.error("Checkout error:", error);
-
-    return Response.json(
-      {
-        error: "Checkout could not be created",
-      },
-      { status: 500 }
-    );
+    console.error("Checkout failed", error.message);
+    return fail("Checkout unavailable. Retry the same checkout.", 503);
   }
 }

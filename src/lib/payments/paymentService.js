@@ -1,58 +1,17 @@
-// src/lib/payments/paymentService.js
-
 import { prisma } from "@/lib/prisma";
 import { getPaymentGateway } from "./index";
 
-export async function createPayment({ orderId, provider }) {
-    const order = await prisma.order.findUnique({
-        where: { id: orderId },
-        include: {
-            items: {
-                include: {
-                    product: true,
-                },
-            },
-        },
-    });
-
-    if (!order) throw new Error("Order not found");
-    if (order.status !== "PENDING") {
-        throw new Error("Order is not payable");
-    }
-
-    const gateway = getPaymentGateway(provider);
-
-    const payment = await prisma.payment.create({
-        data: {
-            orderId,
-            provider,
-            amount: order.total,
-            currency: order.currency,
-        },
-    });
-
-    try {
-        const result = await gateway.createPayment({
-            order,
-            payment,
-        });
-
-return await prisma.payment.update({
-  where: { id: payment.id },
-  data: {
+export async function initializePayment(order, payment) {
+  if (payment.providerPaymentId || payment.checkoutUrl || payment.status !== "PENDING") return payment;
+  if (order.status !== "PENDING") throw new Error("Order is not payable");
+  const result = await getPaymentGateway(payment.provider).createPayment({ order, payment });
+  // All gateway requests use the same payment ID as their idempotency key.
+  await prisma.payment.updateMany({ where: { id: payment.id, status: "PENDING", providerPaymentId: null, checkoutUrl: null }, data: {
     providerPaymentId: result.providerPaymentId ?? null,
     providerOrderId: result.providerOrderId ?? null,
     providerLinkId: result.providerLinkId ?? null,
     checkoutUrl: result.checkoutUrl ?? null,
     status: result.status,
-  },
-});
-    } catch (error) {
-        await prisma.payment.update({
-            where: { id: payment.id },
-            data: { status: "FAILED" },
-        });
-
-        throw error;
-    }
+  } });
+  return prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
 }

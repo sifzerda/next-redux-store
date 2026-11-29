@@ -3,13 +3,13 @@
 import { prisma } from "@/lib/prisma";
 import { paypalRequest } from "./paypalClient";
 
-export async function capturePayPalPayment(paymentId) {
+export async function capturePayPalPayment(paymentId, token) {
   const payment = await prisma.payment.findUnique({
     where: { id: paymentId },
     include: { order: true },
   });
 
-  if (!payment || payment.provider !== "PAYPAL") {
+  if (!payment || payment.provider !== "PAYPAL" || payment.providerPaymentId !== token) {
     throw new Error("PayPal payment not found");
   }
 

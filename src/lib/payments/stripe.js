@@ -2,11 +2,14 @@
 
 import Stripe from "stripe";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+let stripe;
+export function getStripe() {
+  return stripe ??= new Stripe(process.env.STRIPE_SECRET_KEY);
+}
 
 export const stripeGateway = {
   async createPayment({ order, payment }) {
-    const session = await stripe.checkout.sessions.create(
+    const session = await getStripe().checkout.sessions.create(
       {
         mode: "payment",
 
@@ -47,7 +50,7 @@ export const stripeGateway = {
   },
 
   async getPaymentStatus({ payment }) {
-    const session = await stripe.checkout.sessions.retrieve(
+    const session = await getStripe().checkout.sessions.retrieve(
       payment.providerPaymentId
     );
 
@@ -55,4 +58,4 @@ export const stripeGateway = {
   },
 };
 
-export { stripe };
+
