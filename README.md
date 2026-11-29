@@ -1,4 +1,23 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Next Redux Store
+
+## Table of Contents
+
+- [Description](#description)
+- [Badges](#badges)
+- [Visuals](#visuals)
+- [Installation](#installation)
+- [Tech](#tech)
+- [Support](#support)
+- [Contributing](#contributing)
+- [Authors and Acknowledgment](#authors-and-acknowledgment)
+- [License](#license)
+- [Project Status](#project-status)
+- [Tasks](#tasks) 
+
+## Description
+
+This was a project to create a basic e-commerce store using Redux, as a private learning tool, and to demo payment gateways, and other features.
+
 
 ## Getting Started
 
