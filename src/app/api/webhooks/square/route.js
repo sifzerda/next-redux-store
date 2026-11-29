@@ -1,3 +1,4 @@
+import { markPaid } from "@/lib/orderLifecycle";
 // src/app/api/webhooks/square/route.js
 
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -105,13 +106,7 @@ export async function POST(request) {
         },
       });
 
-      await tx.order.update({
-        where: { id: payment.orderId },
-        data: {
-          status: "PAID",
-          paidAt: new Date(),
-        },
-      });
+      await markPaid(tx, payment.orderId);
     });
 
     return Response.json({ received: true });

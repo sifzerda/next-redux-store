@@ -1,3 +1,4 @@
+import { currentUser } from "@/lib/auth";
 // src/app/success/page.jsx
 
 import Link from "next/link";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function SuccessPage({ searchParams }) {
   const { session_id } = await searchParams;
 
-  const payment =
+  let payment =
     typeof session_id === "string"
       ? await prisma.payment.findFirst({
           where: {
@@ -21,6 +22,7 @@ export default async function SuccessPage({ searchParams }) {
         })
       : null;
 
+  if (payment?.order.userId && payment.order.userId !== (await currentUser())?.id) payment = null;
   const paid =
     payment?.status === "SUCCEEDED" &&
     payment.order.status === "PAID";

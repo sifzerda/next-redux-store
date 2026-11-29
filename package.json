@@ -2,15 +2,21 @@
   "name": "next-redux-store",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "postinstall": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "tsx prisma/seed.ts",
     "test": "tsx --tsconfig jsconfig.json --test __tests__/*.test.mjs",
     "test:integration": "tsx --tsconfig jsconfig.json --test __tests__/*.integration.mjs",
-    "test:all": "tsx --tsconfig jsconfig.json --test __tests__/*.mjs"
+    "test:all": "tsx --tsconfig jsconfig.json --test __tests__/*.mjs",
+    "admin:promote": "tsx --tsconfig jsconfig.json scripts/promote-admin.mjs",
+    "email:send": "tsx --tsconfig jsconfig.json scripts/send-notifications.mjs",
+    "db:demo": "tsx --tsconfig jsconfig.json scripts/demo-data.mjs",
+    "email:watch": "tsx --tsconfig jsconfig.json scripts/send-notifications.mjs --watch"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "^7.10.1",
@@ -31,5 +37,6 @@
     "prisma": "^7.10.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.15"
-  }
+  },
+  "type": "module"
 }

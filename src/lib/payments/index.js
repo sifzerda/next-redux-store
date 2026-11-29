@@ -14,6 +14,6 @@ export function availableProviders() {
     ...(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET && env.NEXT_PUBLIC_APP_URL ? ["STRIPE"] : []),
     ...(env.PAYPAL_CLIENT_ID && env.PAYPAL_CLIENT_SECRET && env.NEXT_PUBLIC_APP_URL ? ["PAYPAL"] : []),
     ...(env.SQUARE_ACCESS_TOKEN && env.SQUARE_LOCATION_ID && env.SQUARE_WEBHOOK_SIGNATURE_KEY && env.SQUARE_WEBHOOK_URL && env.NEXT_PUBLIC_APP_URL ? ["SQUARE"] : []),
-    "BANK_TRANSFER",
+    ...(env.NODE_ENV !== "production" ? ["BANK_TRANSFER"] : []),
   ];
 }

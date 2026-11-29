@@ -15,12 +15,13 @@ export async function squareRequest(
     },
     body: body ? JSON.stringify(body) : undefined,
     cache: "no-store",
+    signal: AbortSignal.timeout(15000),
   });
 
   const data = await response.json();
 
   if (!response.ok) {
-    console.error("Square API error:", data.errors);
+    console.error("Square API error:", response.status);
     throw new Error("Square request failed");
   }
 

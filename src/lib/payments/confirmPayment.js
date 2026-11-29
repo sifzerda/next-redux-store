@@ -1,3 +1,4 @@
+import { markPaid, releaseReservation } from "@/lib/orderLifecycle";
 // src/lib/payments/confirmPayment.js
 
 import { prisma } from "@/lib/prisma";
@@ -31,14 +32,8 @@ export async function confirmPayment(paymentId, success) {
     });
 
     if (success) {
-      await tx.order.update({
-        where: { id: payment.orderId },
-        data: {
-          status: "PAID",
-          paidAt: new Date(),
-        },
-      });
-    }
+      await markPaid(tx, payment.orderId);
+    } else { await releaseReservation(tx, payment.orderId, "FAILED"); }
 
     return updated;
   });

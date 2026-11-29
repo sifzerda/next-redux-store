@@ -22,3 +22,10 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+@layer components {
+ input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea { @apply rounded border p-2 bg-background text-foreground; }
+ label > input:not([type=checkbox]):not([type=radio]), label > textarea { @apply block w-full; }
+ .primary { @apply rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50; }
+ a:not(header a) { @apply underline underline-offset-2; }
+}

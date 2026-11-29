@@ -20,16 +20,16 @@ export const stripeGateway = {
           paymentId: payment.id,
         },
 
-        line_items: order.items.map((item) => ({
+        line_items: [...order.items.map((item) => ({
           price_data: {
             currency: order.currency,
             unit_amount: item.unitPrice,
             product_data: {
-              name: item.product.name,
+              name: item.productName ?? item.product.name,
             },
           },
           quantity: item.quantity,
-        })),
+        })), ...(order.shippingCost ? [{price_data:{currency:order.currency,unit_amount:order.shippingCost,product_data:{name:"Shipping"}},quantity:1}] : [])],
 
         success_url:
           `${process.env.NEXT_PUBLIC_APP_URL}/success?session_id={CHECKOUT_SESSION_ID}`,

@@ -1,34 +1,9 @@
-// src/components/ProductCard.jsx
-
 "use client";
-
-import { useCartActions, useCartReady } from "@/store/cart";
-
-export default function ProductCard({ product }) {
-  const { addItem } = useCartActions();
-  const ready = useCartReady();
-
-  return (
-    <article className="rounded-xl border p-5">
-      <h2 className="text-xl font-semibold">
-        {product.name}
-      </h2>
-
-      <p className="mt-2 text-sm text-gray-500">
-        {product.description}
-      </p>
-
-      <p className="my-4 font-bold">
-        ${(product.price / 100).toFixed(2)}
-      </p>
-
-      <button
-        disabled={!ready}
-        onClick={() => addItem(product)}
-        className="rounded bg-blue-600 px-4 py-2 text-white"
-      >
-        Add to cart
-      </button>
-    </article>
-  );
+import Link from 'next/link';
+import { useCartActions,useCartReady } from '@/store/cart';
+import { money } from '@/lib/cart.mjs';
+import { productName } from '@/lib/shop.mjs';
+export default function ProductCard({product}) {
+ const {addItem}=useCartActions(),ready=useCartReady();
+ return <article className="rounded-xl border p-4 space-y-3"><Link href={`/products/${product.id}`}><h2 className="text-xl font-semibold">{productName(product)}</h2></Link><p className="text-sm opacity-75">{product.category} · {product.stock>0?'In stock':'Sold out'}</p><p className="text-sm">{product.description}</p><p className="font-bold">{money(product.price)}</p><button className="primary" disabled={!ready||!product.stock} onClick={()=>addItem({id:product.id,name:productName(product),price:product.price})}>Add to cart</button></article>;
 }

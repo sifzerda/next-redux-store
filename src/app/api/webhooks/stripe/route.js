@@ -1,3 +1,4 @@
+import { markPaid, releaseReservation } from "@/lib/orderLifecycle";
 // src/app/api/webhooks/stripe/route.js
 
 import { prisma } from "@/lib/prisma";
@@ -105,19 +106,13 @@ export async function POST(request) {
           data: { status: "SUCCEEDED" },
         });
 
-        await tx.order.update({
-          where: { id: orderId },
-          data: {
-            status: "PAID",
-            paidAt: new Date(),
-          },
-        });
+        await markPaid(tx, orderId);
 
         return;
       }
 
       if (failureEvents.includes(event.type)) {
-        await tx.payment.updateMany({
+        const changed = await tx.payment.updateMany({
           where: {
             id: paymentId,
             status: { in: ["PENDING", "PROCESSING"] },
@@ -129,6 +124,7 @@ export async function POST(request) {
                 : "FAILED",
           },
         });
+        if (changed.count) await releaseReservation(tx, orderId, event.type === "checkout.session.expired" ? "CANCELLED" : "FAILED");
       }
     });
 

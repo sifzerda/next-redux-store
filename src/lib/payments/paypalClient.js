@@ -15,6 +15,7 @@ export async function getPayPalAccessToken() {
     },
     body: "grant_type=client_credentials",
     cache: "no-store",
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!response.ok) {
@@ -41,11 +42,11 @@ export async function paypalRequest(path, options = {}) {
       ? JSON.stringify(options.body)
       : undefined,
     cache: "no-store",
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!response.ok) {
-    const error = await response.text();
-    console.error("PayPal API error:", response.status, error);
+    console.error("PayPal API error:", response.status);
     throw new Error("PayPal request failed");
   }
 

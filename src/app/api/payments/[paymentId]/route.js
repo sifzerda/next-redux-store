@@ -1,3 +1,4 @@
+import { currentUser } from "@/lib/auth";
 // src/app/api/payments/[paymentId]/route.js
 
 import { prisma } from "@/lib/prisma";
@@ -12,10 +13,11 @@ export async function GET(request, { params }) {
       provider: true,
       status: true,
       orderId: true,
+      order: { select: { userId: true } },
     },
   });
 
-  if (!payment) {
+  if (!payment || (payment.order.userId && payment.order.userId !== (await currentUser(request))?.id)) {
     return Response.json(
       { error: "Payment not found" },
       { status: 404 }

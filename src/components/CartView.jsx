@@ -1,11 +1,17 @@
 "use client";
+import {SHOP,shippingCost} from "@/lib/shop.mjs";
 import { useRef, useState } from "react";
 import { useCartItems, useCartActions, useCartReady } from "@/store/cart";
 import PaymentMethodSelector from "./PaymentMethodSelector";
 import { cartTotal, money } from "@/lib/cart.mjs";
 
-export default function CartView({ providers }) {
+export default function CartView({ providers, defaults }) {
   const items = useCartItems();
+  const [details,setDetails]=useState({...defaults,shippingMethod:'STANDARD'});
+  const subtotal=cartTotal(items);
+  const method=details.shippingMethod==='FREE'&&subtotal<SHOP.freeShipping?'STANDARD':details.shippingMethod;
+  const shipping=shippingCost(method,subtotal);
+  const field=(key,value)=>setDetails(d=>({...d,[key]:value}));
   const { removeItem, setQuantity, clearCart } = useCartActions();
   const ready = useCartReady();
   const [provider, setProvider] = useState(providers[0]);
@@ -29,7 +35,7 @@ export default function CartView({ providers }) {
     finally { lock.current = false; setBusy(false); }
   }
   function checkout() {
-    const payload = { provider, items: items.map(({ id, quantity }) => ({ id, quantity })).sort((a,b) => a.id.localeCompare(b.id)) };
+    const payload = { ...details, shippingMethod:method, expectedTotal:subtotal+shipping, provider, items: items.map(({ id, quantity }) => ({ id, quantity })).sort((a,b) => a.id.localeCompare(b.id)) };
     const signature = JSON.stringify(payload);
     if (attempt.current?.signature !== signature) attempt.current = { signature, key: crypto.randomUUID() };
     return request("/api/checkout", { ...payload, idempotencyKey: attempt.current.key });
@@ -45,11 +51,13 @@ export default function CartView({ providers }) {
         <button disabled={busy || !!payment} onClick={() => removeItem(item.id)} className="text-red-500 disabled:opacity-50">Remove</button>
       </div>
     </div>)}
-    {!!items.length && !payment && <div className="mt-6 space-y-6">
-      <p className="text-xl font-bold">Total: {money(cartTotal(items))} AUD</p>
+    {!!items.length && !payment && <form className="mt-6 space-y-6" onSubmit={e=>{e.preventDefault();checkout();}}>
+      <div className="grid gap-3"><label>Contact email<input type="email" required maxLength={254} value={details.email} onChange={e=>field('email',e.target.value)}/></label><label>Shipping address<textarea required minLength={8} maxLength={500} value={details.shippingAddress} onChange={e=>field('shippingAddress',e.target.value)}/></label><button type="button" onClick={()=>field('billingAddress',details.shippingAddress)}>Use shipping address for billing</button><label>Billing address<textarea required minLength={8} maxLength={500} value={details.billingAddress} onChange={e=>field('billingAddress',e.target.value)}/></label><label>Shipping method<select value={method} onChange={e=>field('shippingMethod',e.target.value)}><option value="STANDARD">Standard {money(SHOP.standardShipping)}</option><option value="EXPRESS">Express {money(SHOP.expressShipping)}</option><option value="FREE" disabled={subtotal<SHOP.freeShipping}>Free (orders {money(SHOP.freeShipping)}+)</option></select></label></div>
+      <div className="rounded border p-4 space-y-2"><h2 className="font-bold">Checkout summary (estimated)</h2><p>Subtotal: {money(subtotal)}</p><p>Shipping: {money(shipping)}</p><p>Discounts: {money(0)}</p><p className="text-xl font-bold">Total: {money(subtotal+shipping)} AUD</p><p className="text-sm">Final prices and availability are verified at checkout.</p></div>
+      {!providers.length && <p role="alert">No payment methods configured.</p>}
       <PaymentMethodSelector providers={providers} value={provider} onChange={setProvider} disabled={busy} />
-      <button disabled={busy} onClick={checkout} className="w-full rounded-lg bg-blue-600 p-3 font-semibold text-white disabled:opacity-50">{busy ? "Processing…" : "Proceed to Payment"}</button>
-    </div>}
+      <button type="submit" disabled={busy || !provider} className="w-full rounded-lg bg-blue-600 p-3 font-semibold text-white disabled:opacity-50">{busy ? "Processing…" : "Proceed to Payment"}</button>
+    </form>}
     {error && <p role="alert" className="mt-4 text-red-500">{error}</p>}
     {payment && <div className="mt-6 rounded-lg border p-6">
       <h2 className="text-xl font-semibold">{payment.status === "SUCCEEDED" ? "Payment successful!" : payment.status === "PENDING" && payment.provider === "BANK_TRANSFER" ? "Awaiting Bank Transfer (Demo)" : `Payment: ${payment.status}`}</h2>

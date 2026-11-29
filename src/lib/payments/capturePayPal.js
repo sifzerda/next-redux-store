@@ -1,15 +1,16 @@
+import { markPaid } from "@/lib/orderLifecycle";
 // src/lib/payments/capturePayPal.js
 
 import { prisma } from "@/lib/prisma";
 import { paypalRequest } from "./paypalClient";
 
-export async function capturePayPalPayment(paymentId, token) {
+export async function capturePayPalPayment(paymentId, token, userId = null) {
   const payment = await prisma.payment.findUnique({
     where: { id: paymentId },
     include: { order: true },
   });
 
-  if (!payment || payment.provider !== "PAYPAL" || payment.providerPaymentId !== token) {
+  if (!payment || payment.provider !== "PAYPAL" || payment.providerPaymentId !== token || (payment.order.userId && payment.order.userId !== userId)) {
     throw new Error("PayPal payment not found");
   }
 
@@ -36,6 +37,8 @@ export async function capturePayPalPayment(paymentId, token) {
     result.purchase_units?.[0]?.payments?.captures?.[0];
 
   if (
+    result.id !== token ||
+    result.purchase_units?.[0]?.reference_id !== payment.orderId ||
     result.status !== "COMPLETED" ||
     capture?.status !== "COMPLETED" ||
     capture.amount?.currency_code !==
@@ -52,13 +55,7 @@ export async function capturePayPalPayment(paymentId, token) {
       data: { status: "SUCCEEDED" },
     });
 
-    await tx.order.update({
-      where: { id: payment.orderId },
-      data: {
-        status: "PAID",
-        paidAt: new Date(),
-      },
-    });
+    await markPaid(tx, payment.orderId);
 
     return updated;
   });

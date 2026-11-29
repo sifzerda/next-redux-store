@@ -1,0 +1,1 @@
+export default function Loading(){return <main aria-busy="true" aria-label="Loading" className="mx-auto max-w-6xl p-6 space-y-5"><div className="h-8 w-48 animate-pulse rounded bg-gray-300/30"/><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{Array.from({length:8},(_,i)=><div key={i} className="h-48 animate-pulse rounded border bg-gray-300/20"/>)}</div></main>;}

@@ -10,7 +10,7 @@ const valid = token => typeof token === "string" && /^[a-f0-9]{64}$/.test(token)
 export async function currentUser(request) {
   const token = request ? request.headers.get("cookie")?.match(/(?:^|;\s*)estore_session=([a-f0-9]{64})(?:;|$)/)?.[1] : (await cookies()).get(COOKIE)?.value;
   if (!valid(token)) return null;
-  const session = await prisma.session.findUnique({ where: { tokenHash: digest(token) }, select: { expiresAt: true, user: { select: { id: true, email: true } } } });
+  const session = await prisma.session.findUnique({ where: { tokenHash: digest(token) }, select: { expiresAt: true, user: { select: { id: true, email: true, name: true, phone: true, role: true } } } });
   return session && session.expiresAt > new Date() ? session.user : null;
 }
 
